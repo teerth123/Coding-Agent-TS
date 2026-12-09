@@ -5,23 +5,28 @@ const app = express()
 app.use(express.json())
 
 app.post("/agent", async(req, res)=>{
-    const {prompt, memoryID} = req.body
+    const {prompt, agentRunId} = req.body
 
-    const history = [{
+    let history = []
+
+    if(agentRunId){
+        // here we make db call and we will do history = await db.orm.AgentRuns where id = agentRunId
+    }
+    else{
+        history.push({
             role:"system",
-            content:"you are helpful coding agent with tools"
-        }]
+            content:"you are helpful coding agent with tools running in sandboxed env, so your changes vanishes if you dont use git toolcalls"
+        })
+    }
 
-    //making db call to get the memory object with the memory id
-    if(!memoryID){
-        history.push(
+    history.push( // we should push back every new prompt which we werent doing previously
         {
             role:"user",
             content:prompt
         }
-        )
-    }
-    const result = await agenticLoop(history)
+    )
+
+    const result = await agenticLoop(history, 0)
 
     return res.json({
         "msg":result

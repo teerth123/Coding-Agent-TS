@@ -1,5 +1,6 @@
-import { type ChatMessages, type ChatResult } from "@openrouter/sdk/models"
-import {tools, openrouter, agenticLoop} from "../index.ts"
+import { type ChatMessages, type ChatResult, type ChatFunctionTool } from "@openrouter/sdk/models"
+import {openrouter, agenticLoop} from "../index.ts"
+import {tools} from "../Tools/schema.tools.ts"
 // const github_pat = process.env.GITHUB_PAT
 import { box } from "../index.ts"
 
@@ -16,14 +17,14 @@ export async function bashTool(args:{command:string}):Promise<object>{
     }
 }
 
-export async function callLLM(messages:ChatMessages[]):Promise<ChatResult> {
+export async function callLLM(messages:ChatMessages[], tools:ChatFunctionTool[]):Promise<ChatResult> {
     const result = await openrouter.chat.send({
         chatRequest:{
             messages,
             tools,
             stream:false,
             model:"openrouter/auto",
-            maxTokens:3500
+            maxTokens:3500,
         }
     })
 
@@ -70,7 +71,7 @@ export async function editFile(args:{fileName:string, uniqueValue:string, newVal
     return {result}
 }
 
-export async function subAgent(args:{prompt:string}){
+export async function subAgent(args:{prompt:string, depth:number}){
     
     if(!args.prompt || typeof(args.prompt)==undefined){
         throw new Error("prompt is not string")
@@ -86,7 +87,7 @@ export async function subAgent(args:{prompt:string}){
     }
     ]
 
-    const result = await agenticLoop(newmessages)
+    const result = await agenticLoop(newmessages, args.depth)
     return {result}
 }
 

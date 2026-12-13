@@ -1,0 +1,68 @@
+// use prisma-8
+
+enum Status{
+  Pending
+  InProgress
+  Done
+  Failed
+}
+
+enum role{
+  developer
+  system
+  user
+  assistant
+  tool
+}
+
+model Session{
+  id Int @id @unique @default(autoincrement()) // db id
+  name String
+
+  Messages Message[]
+  runs Run[]
+}
+
+model Run{
+  id Int @id @default(autoincrement())
+  userPrompt String // the starting user prompt to steer up an agent
+  sessionId Int
+  status Status @default(Pending)
+  // activeContext - im not sure how to setup the active context - as messages are separately stored
+  
+  messages Message[]
+  session Session @relation(fields: [sessionId], references: [id])
+}
+
+model Message{
+  id Int @id @default(autoincrement())
+  sessionId Int
+  runId Int
+  role role
+  content String? 
+  toolId String?
+  toolCalls Json?
+  createdAt DateTime @default(now())
+
+  run Run @relation(fields: [runId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id])
+}
+
+
+
+
+// problem - with this approach we will have thousands of messages belonging to the same session, but thats not how context engineering works, we have to pass only the acgive context and cut down the unrelated things(yet preserve them on db or somewhere safe as retrievable)
+// better architecture - we need runs table that holds the currently relevant context out of thoudsands of messages. This helps for future runs too as active context is not needed to be built again from scratch. 
+
+// the solution is much more intuitive but difficult to implement too
+
+/*Solution - keep 3 buckets - 1. active context 2. compaction 3. Trash
+1. active context - what is needed right now, this will go into the llm's input while calling
+2. compaction - a huge output, file reads - imp but cant send directly to the llm - so point the agent(something like output is saved at [filepath], read in pieces, its huge, deliberately havent sent to you)
+3. Trash - clearly not relevant thing (something like - early reads of files that got updated multiple times in between)
+*/ 
+
+/*
+but implementing it is really difficult - yes can be vibe coded as the idea is still human thought 
+one of the ways is - agentic rag only, not neccessarily embeddings. 
+*/

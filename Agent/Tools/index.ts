@@ -38,7 +38,6 @@ export async function callLLM(messages:ChatMessages[], tools:ChatFunctionTool[])
     } 
 
     messages.push(choice?.message)
-    console.log()
     return result
 }
 
@@ -71,7 +70,7 @@ export async function editFile(args:{fileName:string, uniqueValue:string, newVal
     return {result}
 }
 
-export async function subAgent(args:{prompt:string, depth:number}){
+export async function subAgent(args:{prompt:string, depth:number, callback:Function, sessionId:number, runId:number}){
     
     if(!args.prompt || typeof(args.prompt)==undefined){
         throw new Error("prompt is not string")
@@ -87,7 +86,7 @@ export async function subAgent(args:{prompt:string, depth:number}){
     }
     ]
 
-    const result = await agenticLoop(newmessages, args.depth)
+    const result = await agenticLoop(newmessages, args.depth, args.callback, args.sessionId, args.runId)
     return {result}
 }
 

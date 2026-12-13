@@ -10,3 +10,16 @@ we are missing checkpointing too
 1. checkpointing
 2. redis, message queue
 3. db, auth, etc
+
+
+different types of agents - 
+1. special agents(expert agents) - video editing, browser use etc
+2. computer use agent
+3. long running agents(autonomous, durable) - dots, grok bot, etc
+4. multiAgent - agents playing multiple roles(tester, developer, researcher)
+4. multiplayer - has their own identity and can interact with many people  - Slack bots, discord bots
+5.  
+
+
+
+

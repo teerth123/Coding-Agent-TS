@@ -38,7 +38,10 @@ const toolMapRegistry = {
 
 async function toolsRouter(
   toolcall: ChatToolCall, 
-  curDepth:number
+  curDepth:number,
+  callback:Function,
+  sessionId:number,
+  runId:number
 ): Promise<ChatToolMessage> {
 
   let isResolved = false;
@@ -75,7 +78,10 @@ async function toolsRouter(
         ];
     
       if(toolcall.function.name=="subAgent"){
-        args['depth']=curDepth
+        args['depth']=curDepth,
+        args['callback'] = callback
+        args['sessionId'] = sessionId
+        args['runId'] = runId
       }
       if(curDepth > 5 && toolcall.function.name=="subAgent"){
         resolve({
@@ -113,14 +119,15 @@ async function toolsRouter(
   });
 }
 
-export async function agenticLoop(history:unknown[], depth:number){
-
+export async function agenticLoop(history:unknown[], depth:number, callback:Function, sessionId:number, runId:number){
 
     const maxIterations = 25
     let currentIterations = 0
     let isFinished = false    
     
     const messages = history as ChatMessages[]
+    // everything before this index is already in the database (or is the prompt the backend saved)
+    let savedUpTo = messages.length
 
     while(currentIterations < maxIterations && !isFinished){
         let passingTools = tools
@@ -141,25 +148,37 @@ export async function agenticLoop(history:unknown[], depth:number){
         if(!toolCalls || toolCalls.length === 0){
             isFinished = true
             break
-        }
+        }        
 
+        
         for(const toolCall of toolCalls){
-            let result
-            if(toolCall.function.name=="subAgent"){
-                if(depth>4){
-                    result = {role:"tool", content:"max depth reached, cannot invoke subAgents further", toolCallId:toolCall.id} as ChatToolMessage
-                } 
-                else result = await toolsRouter(toolCall, depth+1)
-            } //here we can pass the depth+1 so subAgent tool will also have this as reference
-            else result = await toolsRouter(toolCall, depth)
-            messages.push(result)
-            console.log(result)
+          let result
+          if(toolCall.function.name=="subAgent"){
+            if(depth>4){
+              result = {role:"tool", content:"max depth reached, cannot invoke subAgents further", toolCallId:toolCall.id} as ChatToolMessage
+            } 
+            else result = await toolsRouter(toolCall, depth+1, callback, sessionId, runId)
+          } //here we can pass the depth+1 so subAgent tool will also have this as reference
+          else result = await toolsRouter(toolCall, depth, callback, sessionId , runId)
+          messages.push(result)
+          console.log(result)
+        }
+        //saving snapshots
+        if (depth==0) {
+          await callback(messages.slice(savedUpTo), sessionId, runId) //saving is not allowed for subAgents as it can deflect the main agent in next runs
+          savedUpTo = messages.length
         }
     }
 
     if(depth==0){
         const killingAfterUse = await box.kill()
         console.log("this is end of the sanbox" + killingAfterUse)
+    }
+
+    //saving snapshot for last message
+    if(depth==0) {
+      await callback(messages.slice(savedUpTo), sessionId, runId)
+      savedUpTo = messages.length
     }
         
 

@@ -31,3 +31,14 @@ commit statuses, contents, issues, PR these 4 read and write permissions are giv
 1. Yeah, I have to consume a lot of stuff from langchain people, their YT and twitter posts are so much resourceful. 
 
 
+----------------------------------------------------------------------
+Date -  Dec 13th 
+I originally thought that as my personal project I want to start small, no need to have multiple tables like messageTable, runsTable and sessionsTable. But it seems like its production grade practice to follow. No benefit of stuffing everything inside single table.
+
+Sessions - Comparable to chatPages from assistants(gpt.com, claude.ai web assistants) so every session will have multilpe messages from users, no relation time.
+
+Runs - for single prompt from user the llm might make multiple tool calls, multiple iterations of ReAct loop. So more tools calls not just single set of toolcalls, instead multiple sets of multiple tool calls. 
+
+Messages - single message, assistant messages can have multiple tool call requests, 
+
+Look at the contract.prisma file - context engineering related thoughts are mentioned in the file. I might not implement it in here for now. 

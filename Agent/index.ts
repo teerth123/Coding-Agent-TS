@@ -1,7 +1,3 @@
-//sandboxing e2b
-//memory management from the outside -- done
-//subagents  -- done
-
 import { OpenRouter } from "@openrouter/sdk";
 import { type ChatToolMessage, type ChatFunctionTool, type ChatMessages, type ChatToolCall, messagesSearchModelsServerToolToJSON } from "@openrouter/sdk/models";
 import {bashTool, callLLM, readFile, writeFile, editFile, subAgent, githubTool} from "./Tools/index"
@@ -48,7 +44,7 @@ async function toolsRouter(
     console.log(" ------ " + toolcall.function.name + " ------ " )
     
     let timeLimit = 5000
-    if(toolcall.function.name == "subAgent"){
+    if(toolcall.function.name == "subAgent" || toolcall.function.name == "bashTool" || toolcall.function.name == "githubTool"){
         timeLimit = 300000
     }
 

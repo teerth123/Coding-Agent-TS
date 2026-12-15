@@ -3,13 +3,26 @@ import {openrouter, agenticLoop} from "../index.ts"
 import {tools} from "../Tools/schema.tools.ts"
 // const github_pat = process.env.GITHUB_PAT
 import { box } from "../index.ts"
+import { CommandExitError } from "@e2b/code-interpreter"
 
+// E2B throws CommandExitError on any non-zero exit (or kill), so it is caught here and returned as a normal result
+export async function runCmdsInsideBox(command:string, opts?:{cwd?:string, envs?:Record<string,string>}){
+    try{
+        const result = await box.commands.run(command, {...opts, timeoutMs:0})
+        return {stdout:result.stdout, stderr:result.stderr, exitCode:result.exitCode}
+    }catch(e){
+        if(e instanceof CommandExitError){
+            return {stdout:e.stdout, stderr:e.stderr, exitCode:e.exitCode}
+        }
+        throw e
+    }
+}
 
 export async function bashTool(args:{command:string}):Promise<object>{
     
     // GITHUB_PAT is removed from the env so the llm can't read it with `echo $GITHUB_PAT` or `env`
     // const result = await Bun.$`bash -c ${args.command}`.env({...process.env, GITHUB_PAT:undefined}).nothrow()
-    const result = await box.commands.run(args.command) // need to look how to hide github pat here
+    const result = await runCmdsInsideBox(args.command) // need to look how to hide github pat here
     return {
         result:result,
         stderr:result.stderr.toString(),
@@ -107,7 +120,7 @@ type GithubArgs = {
 
 // git gets the PAT as an auth header through env vars, so it is never in the command or its output
 function gitEnv(){
-    const token = Buffer.from(`x-access-token:${"github_pat"}`).toString("base64")
+    const token = Buffer.from(`x-access-token:${Bun.env.GITHUB_PAT}`).toString("base64")
     return {
         ...process.env,
         GIT_TERMINAL_PROMPT:"0", // never wait for a username/password prompt
@@ -121,7 +134,7 @@ async function runGit(args:string[], dir?:string){
     const cmd = `git ${args
             .map(arg => `'${arg.replace(/'/g, "'\\''")}'`)
             .join(" ")}`;
-    const result = await box.commands.run(cmd, {
+    const result = await runCmdsInsideBox(cmd, {
         cwd: dir ?? '/home/user',
         envs: gitEnv(),
     })
@@ -136,7 +149,7 @@ async function setConfigDetails(
     args: { name: string; email: string },
     dir: string
 ) {
-    const nameResult = await box.commands.run(
+    const nameResult = await runCmdsInsideBox(
         `git config user.name '${args.name.replace(/'/g, "'\\''")}'`,
         { cwd: dir }
     );
@@ -149,7 +162,7 @@ async function setConfigDetails(
         };
     }
 
-    const emailResult = await box.commands.run(
+    const emailResult = await runCmdsInsideBox(
         `git config user.email '${args.email.replace(/'/g, "'\\''")}'`,
         { cwd: dir }
     );
@@ -165,7 +178,7 @@ async function githubApi(method:string, path:string, body?:object){
     const res = await fetch(`https://api.github.com${path}`, {
         method,
         headers:{
-            Authorization:`Bearer ${"github_pat_"}`,
+            Authorization:`Bearer ${Bun.env.GITHUB_PAT}`,
             Accept:"application/vnd.github+json",
             "User-Agent":"coding-agent",
             "Content-Type":"application/json"

@@ -1,8 +1,9 @@
 import express from "express";
-import { agenticLoop } from "../Agent/index";
+import "./src/Queues/events.queue";
 import { db } from "./src/prisma/db";
-import { Queue } from "bullmq";
-import type { JsonArray } from "@prisma/orm-framework/utils/json";
+import { addJobs, type msgType } from "./src/Queues/document.queue";
+import type {JsonArray} from "@prisma/orm-framework/utils/json";
+import { saveMessages } from "./src/prisma/db";
 
 const app = express();
 app.use(express.json());
@@ -13,15 +14,6 @@ if (!Bun.env.REDIS_URL) {
 if (!Bun.env.UPSTASH_REDIS_PASSWORD) {
   throw new Error("UPSTASH_REDIS_PASSWORD not found");
 }
-
-const myQ = new Queue("testing", {
-  connection: {
-    host: Bun.env.REDIS_URL,
-    port: 6379,
-    password: Bun.env.UPSTASH_REDIS_PASSWORD,
-    tls: {},
-  },
-});
 
 app.post("/agent", async (req, res) => {
   const { prompt, sessionId } = req.body;
@@ -90,19 +82,20 @@ app.post("/agent", async (req, res) => {
 
   await saveMessages(newMessages, session.id, run.id);
 
-  const result = await agenticLoop(
-    history,
-    0,
-    saveMessages,
-    session.id,
-    run.id,
-  );
+  // const result = await agenticLoop(
+  //   history,
+  //   0,
+  //   saveMessages,
+  //   session.id,
+  //   run.id,
+  // );
 
-  addJobs(history, 0, saveMessages, String(session.id));
+  await addJobs(history, 0, session.id,run.id);
 
   return res.json({
-    msg: result,
+    msg: "work will take place in a moment...",
     sessionId: session.id,
+    runId:run.id
   });
 });
 
@@ -110,41 +103,3 @@ app.listen(3000, () => {
   console.log("BE server running on 3k");
 });
 
-// saves the messages given to it, one row each, in the order given
-async function saveMessages(
-  msgs: msgType[],
-  sessionId: number,
-  runId: number,
-): Promise<void> {
-  for (const m of msgs) {
-    await db.orm.public!.Message!.create({
-      sessionId: sessionId,
-      runId: runId,
-      role: m.role,
-      content: m.content ?? null,
-      toolId: m.toolCallId ?? null,
-      ...(m.toolCalls ? { toolCalls: m.toolCalls } : {}),
-    });
-  }
-}
-
-async function addJobs(
-  history: msgType[],
-  depth: number,
-  saveMessages: Function,
-  sessionId: string,
-) {
-  await myQ.add(`${sessionId}`, {
-    history: history,
-    depth: depth,
-    saveMessages: saveMessages,
-    sessionId,
-  });
-}
-
-interface msgType {
-  role: "system" | "user" | "assistant" | "tool" | "developer";
-  content: string | null;
-  toolCalls?: JsonArray;
-  toolCallId?: string | null;
-}

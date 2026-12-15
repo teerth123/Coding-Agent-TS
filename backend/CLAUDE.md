@@ -42,3 +42,20 @@ Runs - for single prompt from user the llm might make multiple tool calls, multi
 Messages - single message, assistant messages can have multiple tool call requests, 
 
 Look at the contract.prisma file - context engineering related thoughts are mentioned in the file. I might not implement it in here for now. 
+
+-----------------
+
+Date - 15th Dec 2026
+oh boi!! I kinda feel it was all easy!!
+Just tested and its working as expected. 
+Basic thigns are remaining like - 
+
+
+1. auth
+2. global sandbox kill
+3. notifying user/status GET endpoing 
+
+----LESS IMP THINGS----
+1. error event is not logging on 
+2. need to test with multiple workers
+3. web ui
